@@ -1,0 +1,32 @@
+-- 円周 S¹ を高次帰納型として定義し、二重被覆を univalence で作って、
+-- ループが自明でない（したがって S¹ は集合でない）ことを示す。
+from std.Bool use Bool, false, true, true≢false
+from std.Bool.Negation use not_equiv
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from std.Univalence use ua
+
+-- 円周：点 base と、base から base へのループ loop で生成される型
+pub data S¹ : Type 0 where
+  base : S¹
+  loop : (i : 𝕀) → S¹ [ i = 0 ↦ base | i = 1 ↦ base ]
+
+-- loop をパスとして見たもの
+abbrev pub ℓoop : base ≡ base
+ℓoop = λ i. loop i
+
+-- 二重被覆：base の上のファイバーは Bool、loop に沿ってファイバーを not で入れ替える
+abbrev pub Cover : S¹ → Type 0
+Cover base = Bool
+Cover (loop i) = ua not_equiv i
+
+-- ループに沿って true を持ち上げると false に着く（計算だけで成り立つ）
+pub lift-loop : subst Cover ℓoop true ≡ false
+lift-loop = refl
+
+-- ループは定数ループ refl と等しくない
+pub loop≢refl : ℓoop ≡ refl → ⊥
+loop≢refl e = true≢false (sym (sym lift-loop ∙ ap (λ p. subst Cover p true) e))
+
+-- よって S¹ は集合でない（base から base へのパスが二つ以上ある）
+pub S¹-not-set : IsSet S¹ → ⊥
+S¹-not-set h = loop≢refl (h base base ℓoop refl)

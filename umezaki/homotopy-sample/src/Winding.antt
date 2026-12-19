@@ -1,0 +1,18 @@
+-- 標準ライブラリの円周と巻き数（π₁(S¹) ≅ ℤ の encode）を使い、
+-- 具体的なループの巻き数が計算で求まることを確かめる。
+from std.Circle use loop
+from std.Circle.LoopSpace use winding
+from std.Int use negsuc, pos
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+-- 3周するループの巻き数は 3
+pub three : winding ((loop ∙ loop) ∙ loop) ≡ pos 3
+three = refl
+
+-- 2周してから1周戻ると、巻き数は 1
+pub two-minus-one : winding ((loop ∙ loop) ∙ sym loop) ≡ pos 1
+two-minus-one = refl
+
+-- 逆向きに1周すると、巻き数は -1（ℤ では negsuc 0 と書く）
+pub minus-one : winding (sym loop) ≡ negsuc 0
+minus-one = refl
