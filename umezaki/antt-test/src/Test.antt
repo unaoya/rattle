@@ -1,0 +1,46 @@
+infix 4 ◌≡◌
+infixr 30 ◌∙◌
+infixl 6 ◌+◌
+
+abbrev pub ◌≡◌ {ℓ} : {A : Type ℓ} → A → A → Type ℓ
+◌≡◌ {A = A} a b = (i : 𝕀) → A [ i = 0 ↦ a | i = 1 ↦ b ]
+
+abbrev pub refl {ℓ} : {A : Type ℓ} {a : A} → a ≡ a
+refl {a = a} = λ _. a
+
+abbrev pub sym {ℓ} : {A : Type ℓ} {a b : A} → a ≡ b → b ≡ a
+sym {a = a} p = λ i. hcom 0 1 a [ i = 0 ↦ j. p j | i = 1 ↦ _. a ]
+
+abbrev pub ◌∙◌ {ℓ} : {A : Type ℓ} {a b c : A} → a ≡ b → b ≡ c → a ≡ c
+◌∙◌ {a = a} p q = λ i. hcom 0 1 (p i) [ i = 0 ↦ _. a | i = 1 ↦ j. q j ]
+
+abbrev pub ap {ℓ ℓ'} : {A : Type ℓ} {B : Type ℓ'} (f : A → B) {x y : A} → x ≡ y → f x ≡ f y
+ap f p = λ i. f (p i)
+
+-- 関数外延性は公理ではなく定義
+abbrev pub fun_ext {ℓ ℓ'} : {A : Type ℓ} {B : Type ℓ'} {f g : A → B} → ((x : A) → f x ≡ g x) → f ≡ g
+fun_ext h = λ i x. h x i
+
+pub data ℕ : Type 0 where
+  zero : ℕ
+  suc : ℕ → ℕ
+
+abbrev pub ◌+◌ : ℕ → ℕ → ℕ
+n + zero = n
+n + suc m = suc (n + m)
+
+abbrev pub zero-add : (n : ℕ) → zero + n ≡ n
+zero-add zero = refl
+zero-add (suc n) = ap suc (zero-add n)
+
+abbrev pub suc-add : (n m : ℕ) → suc n + m ≡ suc (n + m)
+suc-add n zero = refl
+suc-add n (suc m) = ap suc (suc-add n m)
+
+pub add_comm : (n m : ℕ) → n + m ≡ m + n
+add_comm n zero = sym (zero-add n)
+add_comm n (suc m) = ap suc (add_comm n m) ∙ sym (suc-add m n)
+
+-- (λ n. zero + n) と恒等関数は関数として等しい
+pub zero-add-fun : ◌≡◌ {A = ℕ → ℕ} (λ n. zero + n) (λ n. n)
+zero-add-fun = fun_ext zero-add
