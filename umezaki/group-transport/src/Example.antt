@@ -1,0 +1,71 @@
+-- 恒等でない群同型の例：円周のループ空間 ΩS¹ から整数 ℤ への巻き数（winding）。
+-- ℤ について証明した可換性と巡回性を、同じ輸送補題 move⁻¹ で ΩS¹ へ運ぶ。
+from grp.Group use GroupIso, Grp, group_iso_to_path, raw_path
+from grp.Properties use IsCommutative, IsCyclic, IsSimple, move⁻¹, npow, zpow
+from std.Algebra use Group
+from std.Circle use loop, ΩS¹
+from std.Circle.LoopSpace use winding, ΩS¹_group, ΩS¹≃ℤ, winding-∙
+from std.Algebra.Int use ℤ+_group
+from std.Int use +ℤ_comm, negsuc, neg_ℤ, pos, suc_ℤ, ℤ
+from std.Nat use suc, zero, ℕ
+from std.Path use ap, refl, transport, transport⁻¹, ◌≡◌
+
+-- 標準ライブラリの群（平らなレコード）を、データと法則に分けた Grp に詰め替える
+abbrev pub of_std {ℓ} : (X : Type ℓ) → Group X → Grp {ℓ}
+of_std X g = ((X, record { ε = g.ε; mul = g.◌·◌; inv = g.inv }), record {
+  is_set = g.is_set; assoc = g.assoc; idl = g.idl; idr = g.idr; invl = g.invl; invr = g.invr })
+
+abbrev pub ℤG : Grp {0}
+ℤG = of_std ℤ ℤ+_group
+
+abbrev pub ΩS¹G : Grp {0}
+ΩS¹G = of_std ΩS¹ ΩS¹_group
+
+-- 群同型：台の同値は巻き数、積の保存は「ループの合成の巻き数は巻き数の和」
+unfoldable pub winding_iso : GroupIso ΩS¹G ℤG
+unfolding ΩS¹_group ℤ+_group ΩS¹≃ℤ
+winding_iso = (ΩS¹≃ℤ, winding-∙)
+
+-- ── ℤ の性質（ℤ の上で一度だけ証明する）
+pub ℤ-comm : IsCommutative ℤG
+unfolding ℤ+_group
+ℤ-comm = +ℤ_comm
+
+-- 1 の n 乗は n
+pub npow-one : (n : ℕ) → npow ℤG (pos (suc zero)) n ≡ pos n
+unfolding ℤ+_group
+npow-one zero = refl
+npow-one (suc n) = ap suc_ℤ (npow-one n)
+
+pub zpow-one : (k : ℤ) → zpow ℤG (pos (suc zero)) k ≡ k
+unfolding ℤ+_group
+zpow-one (pos n) = npow-one n
+zpow-one (negsuc n) = ap neg_ℤ (npow-one (suc n))
+
+-- ℤ は 1 で生成される巡回群
+pub ℤ-cyclic : IsCyclic ℤG
+ℤ-cyclic = ∣ (pos (suc zero), λ x. ∣ (x, zpow-one x) ∣₁) ∣₁
+
+-- ── 同じ輸送補題で ΩS¹ へ運ぶ（ΩS¹ についての仮定は何もない）
+pub ΩS¹-comm : IsCommutative ΩS¹G
+ΩS¹-comm = move⁻¹ IsCommutative {G = ΩS¹G} {H = ℤG} winding_iso ℤ-comm
+
+pub ΩS¹-cyclic : IsCyclic ΩS¹G
+ΩS¹-cyclic = move⁻¹ IsCyclic {G = ΩS¹G} {H = ℤG} winding_iso ℤ-cyclic
+
+-- ── 台の輸送が意図した写像（巻き数）になっていることを計算で確かめる
+abbrev pub carrier : ΩS¹ ≡ ℤ
+carrier = ap {A = Grp {0}} (λ G. G.0.0) (group_iso_to_path {G = ΩS¹G} {H = ℤG} winding_iso)
+
+pub carrier-loop : transport carrier (λ i. loop i) ≡ pos (suc zero)
+unfolding transport group_iso_to_path raw_path winding_iso
+carrier-loop = refl
+
+-- 逆向き：整数 2 を台のパスに沿って戻すと、巻き数 2 のループになる
+pub carrier-two : winding (transport⁻¹ carrier (pos (suc (suc zero)))) ≡ pos (suc (suc zero))
+unfolding transport⁻¹ group_iso_to_path raw_path winding_iso
+carrier-two = refl
+
+-- ── 単純性も同じ輸送補題で運べる（ℤ は単純ではないので、ここでは仮定 h からの輸送として示す）
+pub ΩS¹-simple-of : IsSimple ℤG → IsSimple ΩS¹G
+ΩS¹-simple-of h = move⁻¹ IsSimple {G = ΩS¹G} {H = ℤG} winding_iso h

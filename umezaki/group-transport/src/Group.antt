@@ -1,0 +1,100 @@
+-- 群を「データ（台・単位元・積・逆元）」と「法則（台が集合であること・群の法則）」に分けて定義し、
+-- 群同型（台の同値と積の保存）から群のパスを作る。
+from std.Path use PathP, ap, sym, ◌∙◌, ◌≡◌
+from std.Equiv use ◌≃◌
+from std.HLevel use is_prop→PathP, prop→set
+from std.Sip use TypeWithStr
+from std.Univalence use ua, ua-glue_op₂, ua-glue_path
+
+-- ── データ：単位元・積・逆元（法則なし）
+pub record GroupStr {ℓ} (X : Type ℓ) : Type ℓ where
+  pub ε : X
+  pub mul : X → X → X
+  pub inv : X → X
+
+-- 台とデータの組
+abbrev pub RawGroup {ℓ} : Type (ℓ + 1)
+RawGroup = TypeWithStr GroupStr
+
+-- ── 法則：台が集合であることと群の法則
+pub record GroupLaws {ℓ} (G : RawGroup {ℓ}) : Type ℓ where
+  pub is_set : IsSet G.0
+  pub assoc : (x y z : G.0) → G.1.mul (G.1.mul x y) z ≡ G.1.mul x (G.1.mul y z)
+  pub idl : (x : G.0) → G.1.mul G.1.ε x ≡ x
+  pub idr : (x : G.0) → G.1.mul x G.1.ε ≡ x
+  pub invl : (x : G.0) → G.1.mul (G.1.inv x) x ≡ G.1.ε
+  pub invr : (x : G.0) → G.1.mul x (G.1.inv x) ≡ G.1.ε
+
+-- ── 群：データと法則を一つの型にまとめたもの
+abbrev pub Grp {ℓ} : Type (ℓ + 1)
+Grp = (G : RawGroup {ℓ}) × GroupLaws G
+
+-- ── 群同型：台の同値と、積の保存だけ（単位元・逆元の保存は下で導く）
+abbrev pub GroupIso {ℓ} : Grp {ℓ} → Grp {ℓ} → Type ℓ
+GroupIso G H =
+    (e : G.0.0 ≃ H.0.0) × ((x y : G.0.0) → e.0 (G.0.1.mul x y) ≡ H.0.1.mul (e.0 x) (e.0 y))
+
+-- ── 法則は命題である
+-- 命題であることは命題である
+abbrev pub IsProp-prop {ℓ} : {A : Type ℓ} → IsProp (IsProp A)
+IsProp-prop p q = λ i x y. prop→set p x y (p x y) (q x y) i
+
+-- 集合であることは命題である
+abbrev pub IsSet-prop {ℓ} : {A : Type ℓ} → IsProp (IsSet A)
+IsSet-prop s t = λ i x y. IsProp-prop (s x y) (t x y) i
+
+-- 法則の組は命題である：台が集合なので、各法則（等式）は命題
+unfoldable pub laws-prop {ℓ} : (G : RawGroup {ℓ}) → IsProp (GroupLaws G)
+laws-prop G l m = λ i. record {
+  is_set = IsSet-prop l.is_set m.is_set i;
+  assoc = λ x y z. l.is_set _ _ (l.assoc x y z) (m.assoc x y z) i;
+  idl = λ x. l.is_set _ _ (l.idl x) (m.idl x) i;
+  idr = λ x. l.is_set _ _ (l.idr x) (m.idr x) i;
+  invl = λ x. l.is_set _ _ (l.invl x) (m.invl x) i;
+  invr = λ x. l.is_set _ _ (l.invr x) (m.invr x) i;
+}
+
+-- ── 積の保存から、単位元と逆元の保存を導く（H の群の法則だけを使う）
+unfoldable pub iso-ε {ℓ} : {G H : Grp {ℓ}} (e : GroupIso G H) → e.0.0 G.0.1.ε ≡ H.0.1.ε
+iso-ε {G = G} {H = H} e =
+    let a : H.0.0 = e.0.0 G.0.1.ε in
+    let aa : H.0.1.mul a a ≡ a = sym (e.1 G.0.1.ε G.0.1.ε) ∙ ap e.0.0 (G.1.idl G.0.1.ε) in
+    sym (H.1.idr a)
+      ∙ ap (H.0.1.mul a) (sym (H.1.invr a))
+      ∙ sym (H.1.assoc a a (H.0.1.inv a))
+      ∙ ap (λ z. H.0.1.mul z (H.0.1.inv a)) aa
+      ∙ H.1.invr a
+
+unfoldable pub iso-inv {ℓ} : {G H : Grp {ℓ}} (e : GroupIso G H) (x : G.0.0)
+    → e.0.0 (G.0.1.inv x) ≡ H.0.1.inv (e.0.0 x)
+iso-inv {G = G} {H = H} e x =
+    let b : H.0.0 = e.0.0 (G.0.1.inv x) in
+    let c : H.0.0 = e.0.0 x in
+    sym (H.1.idr b)
+      ∙ ap (H.0.1.mul b) (sym (H.1.invr c))
+      ∙ sym (H.1.assoc b c (H.0.1.inv c))
+      ∙ ap (λ z. H.0.1.mul z (H.0.1.inv c)) (sym (e.1 (G.0.1.inv x) x))
+      ∙ ap (λ z. H.0.1.mul (e.0.0 z) (H.0.1.inv c)) (G.1.invl x)
+      ∙ ap (λ z. H.0.1.mul z (H.0.1.inv c)) (iso-ε {G = G} {H = H} e)
+      ∙ H.1.idl (H.0.1.inv c)
+
+-- ── 単項演算を ua e の上のパスにする（標準ライブラリの ua-glue_op₂ の単項版）
+unfoldable pub ua-glue_op₁ {ℓ} : {A B : Type ℓ} (e : A ≃ B) {f : A → A} {g : B → B}
+    → ((x : A) → e.0 (f x) ≡ g (e.0 x))
+    → PathP (λ i. ua e i → ua e i) f g
+ua-glue_op₁ e {f = f} {g = g} h = λ i a.
+    vin i (f a) (hcom 1 0 (g (vproj i a e)) [ i = 0 ↦ j. h a j | i = 1 ↦ _. g a ])
+
+-- ── 群同型から、データ（構造）のパスを作る
+unfoldable pub raw_path {ℓ} : {G H : Grp {ℓ}} → GroupIso G H → G.0 ≡ H.0
+raw_path {G = G} {H = H} e = λ i. (ua e.0 i, record {
+  ε = ua-glue_path e.0 (iso-ε {G = G} {H = H} e) i;
+  mul = ua-glue_op₂ e.0 {f = G.0.1.mul} {g = H.0.1.mul} e.1 i;
+  inv = ua-glue_op₁ e.0 {f = G.0.1.inv} {g = H.0.1.inv} (iso-inv {G = G} {H = H} e) i;
+})
+
+-- ── 法則が命題であることを使って、法則つきの群のパスへ持ち上げる
+unfoldable pub group_iso_to_path {ℓ} : {G H : Grp {ℓ}} → GroupIso G H → G ≡ H
+group_iso_to_path {G = G} {H = H} e =
+    let p : G.0 ≡ H.0 = raw_path {G = G} {H = H} e in
+    λ i. (p i, is_prop→PathP (λ j. GroupLaws (p j)) (λ j. laws-prop (p j)) G.1 H.1 i)

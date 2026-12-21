@@ -1,0 +1,63 @@
+-- 群の性質（可換性・巡回性・単純性）を定義し、一つの輸送補題 move ですべて運ぶ。
+from grp.Group use GroupIso, Grp, group_iso_to_path
+from std.Int use negsuc, pos, ℤ
+from std.Logic use ◌∨₁◌
+from std.Nat use suc, zero, ℕ
+from std.Path use subst, subst⁻¹, ◌≡◌
+
+-- ── 輸送補題：群に依存する任意の型族 P を、群同型に沿って運ぶ
+unfoldable pub move {ℓ ℓ'} : (P : Grp {ℓ} → Type ℓ') {G H : Grp {ℓ}} → GroupIso G H → P G → P H
+move P {G = G} {H = H} e h = subst P (group_iso_to_path {G = G} {H = H} e) h
+
+-- 逆向き（同型の逆を作らずに、同じパスを逆にたどる）
+unfoldable pub move⁻¹ {ℓ ℓ'} : (P : Grp {ℓ} → Type ℓ') {G H : Grp {ℓ}} → GroupIso G H → P H → P G
+move⁻¹ P {G = G} {H = H} e h = subst⁻¹ P (group_iso_to_path {G = G} {H = H} e) h
+
+-- ── 可換性
+abbrev pub IsCommutative {ℓ} : Grp {ℓ} → Type ℓ
+IsCommutative G = (a b : G.0.0) → G.0.1.mul a b ≡ G.0.1.mul b a
+
+-- ── 巡回性：整数乗が全射になる生成元が（命題的に）存在する
+-- 自然数乗：g⁰ = ε、gⁿ⁺¹ = gⁿ · g
+abbrev pub npow {ℓ} : (G : Grp {ℓ}) → G.0.0 → ℕ → G.0.0
+npow G g zero = G.0.1.ε
+npow G g (suc n) = G.0.1.mul (npow G g n) g
+
+-- 整数乗：g^(pos n) = gⁿ、g^(negsuc n) = (gⁿ⁺¹)⁻¹
+abbrev pub zpow {ℓ} : (G : Grp {ℓ}) → G.0.0 → ℤ → G.0.0
+zpow G g (pos n) = npow G g n
+zpow G g (negsuc n) = G.0.1.inv (npow G g (suc n))
+
+abbrev pub IsCyclic {ℓ} : Grp {ℓ} → Type ℓ
+IsCyclic G = ∥ ((g : G.0.0) × ((x : G.0.0) → ∥ ((n : ℤ) × (zpow G g n ≡ x)) ∥₁)) ∥₁
+
+-- ── 単純性：非自明で、正規部分群は自明か全体
+-- 正規部分群：命題値の述語で、単位元を含み、積・逆元・共役で閉じる
+pub record NormalSub {ℓ} (G : Grp {ℓ}) : Type (ℓ + 1) where
+  pub mem : G.0.0 → Type ℓ
+  pub mem_prop : (x : G.0.0) → IsProp (mem x)
+  pub has_ε : mem G.0.1.ε
+  pub mul_closed : (x y : G.0.0) → mem x → mem y → mem (G.0.1.mul x y)
+  pub inv_closed : (x : G.0.0) → mem x → mem (G.0.1.inv x)
+  pub conj_closed : (g x : G.0.0) → mem x → mem (G.0.1.mul (G.0.1.mul g x) (G.0.1.inv g))
+
+abbrev pub IsTrivialSub {ℓ} : (G : Grp {ℓ}) → NormalSub G → Type ℓ
+IsTrivialSub G N = (x : G.0.0) → N.mem x → x ≡ G.0.1.ε
+
+abbrev pub IsWholeSub {ℓ} : (G : Grp {ℓ}) → NormalSub G → Type ℓ
+IsWholeSub G N = (x : G.0.0) → N.mem x
+
+abbrev pub IsSimple {ℓ} : Grp {ℓ} → Type (ℓ + 1)
+IsSimple G =
+    ∥ ((x : G.0.0) × ¬ (x ≡ G.0.1.ε)) ∥₁
+    × ((N : NormalSub G) → IsTrivialSub G N ∨₁ IsWholeSub G N)
+
+-- ── 三つの性質を、同じ move で運ぶ（性質ごとの同型不変性の証明はない）
+pub move_comm {ℓ} : {G H : Grp {ℓ}} → GroupIso G H → IsCommutative G → IsCommutative H
+move_comm {G = G} {H = H} e h = move IsCommutative {G = G} {H = H} e h
+
+pub move_cyclic {ℓ} : {G H : Grp {ℓ}} → GroupIso G H → IsCyclic G → IsCyclic H
+move_cyclic {G = G} {H = H} e h = move IsCyclic {G = G} {H = H} e h
+
+pub move_simple {ℓ} : {G H : Grp {ℓ}} → GroupIso G H → IsSimple G → IsSimple H
+move_simple {G = G} {H = H} e h = move IsSimple {G = G} {H = H} e h
